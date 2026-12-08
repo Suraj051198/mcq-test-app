@@ -11,7 +11,7 @@ export function errorHandler(err, req, res, next) {
     return res.status(err.status).json({ message: err.message });
   }
   if (err.name === 'CastError') {
-    return res.status(400).json({ message: 'Invalid id' });
+    return res.status(400).json({ message: err.path === '_id' ? 'Invalid id' : `Invalid ${err.path}` });
   }
   if (err.name === 'ValidationError') {
     const message = Object.values(err.errors).map((e) => e.message).join(', ');
