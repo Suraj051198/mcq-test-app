@@ -7,6 +7,7 @@ import { env } from './config/env.js';
 import { connectDB } from './config/db.js';
 import { User } from './models/User.js';
 import { Question } from './models/Question.js';
+import './models/Attempt.js'; // registered so syncIndexes() recreates its indexes too
 import { questions } from './data/questions.js';
 
 const demoUsers = [
