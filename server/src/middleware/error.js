@@ -18,7 +18,8 @@ export function errorHandler(err, req, res, next) {
     return res.status(400).json({ message });
   }
   if (err.code === 11000) {
-    return res.status(409).json({ message: 'Duplicate value' });
+    const field = Object.keys(err.keyValue || {})[0];
+    return res.status(409).json({ message: field ? `${field} already exists` : 'Duplicate value' });
   }
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({ message: 'Invalid JSON body' });
