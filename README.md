@@ -2,7 +2,7 @@
 
 A timed online MCQ test. Students sign up, take a 10-question test in 10 minutes, see their result and review past attempts. Admins manage the question bank.
 
-**Live app:** _add Vercel URL_ · **API:** _add Render URL_ · **Walkthrough video:** _add link_
+**Live app:** https://mcq-test-app-livid.vercel.app · **API:** https://mcq-test-api.onrender.com · **Walkthrough video:** (add link)
 
 > The API runs on Render's free plan, which sleeps when idle. The **first request after a while can take 30–60 seconds** while the server wakes up; after that it's fast. The login page shows a notice when this happens.
 
