@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { Card, ErrorState, PageLoader, buttonClass } from '../components/ui';
+import { Alert, Button, Card, ErrorState, PageLoader } from '../components/ui';
 import { api } from '../lib/api';
 import { formatDateTime, formatDuration, percent } from '../lib/format';
+import { useStartTest } from '../lib/useStartTest';
 
 export default function History() {
   const [attempts, setAttempts] = useState(null);
   const [error, setError] = useState('');
+  const { start, starting, error: startError } = useStartTest();
 
   const load = useCallback(() => {
     setError('');
@@ -39,10 +41,12 @@ export default function History() {
           <h1 className="text-2xl font-bold tracking-tight">Test history</h1>
           <p className="mt-1 text-sm text-slate-600">All your submitted attempts, newest first.</p>
         </div>
-        <Link to="/test" className={buttonClass('primary')}>
+        <Button onClick={start} loading={starting}>
           Take a test
-        </Link>
+        </Button>
       </div>
+
+      {startError && <Alert>{startError}</Alert>}
 
       <div className="grid grid-cols-3 gap-3 sm:gap-4">
         {stats.map((s) => (

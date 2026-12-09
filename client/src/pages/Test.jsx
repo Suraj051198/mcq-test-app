@@ -25,12 +25,19 @@ export default function Test() {
   const pendingSaves = useRef(0);
   const locked = useRef(false); // true once submitting: no more answer changes
 
-  // Starts a new attempt, or (after refresh) gets the running one back from
-  // the server: same questions, same saved answers, same expiresAt.
+  // Gets the running attempt from the server (also after a refresh): same
+  // questions, same saved answers, same expiresAt. This page never starts a
+  // test itself; the Start button does (see useStartTest).
   const load = useCallback(() => {
     setLoadError(null);
-    api('/test/start', { method: 'POST' })
-      .then(({ attempt: a }) => {
+    api('/test/current')
+      .then(({ attempt: a, lastAttemptId }) => {
+        if (!a) {
+          // Nothing running: time ran out (the server auto-submitted it) or it
+          // was already submitted. Show that result rather than a new test.
+          navigate(lastAttemptId ? `/result/${lastAttemptId}` : '/dashboard', { replace: true });
+          return;
+        }
         setClockOffset(new Date(a.serverTime) - Date.now());
         setAnswers(a.answers);
         const saved = Number(sessionStorage.getItem(currentKey(a.id)));
@@ -38,7 +45,7 @@ export default function Test() {
         setAttempt(a);
       })
       .catch((err) => setLoadError(err));
-  }, []);
+  }, [navigate]);
 
   useEffect(() => {
     load();

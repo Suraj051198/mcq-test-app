@@ -74,6 +74,21 @@ router.get('/active', async (req, res) => {
   });
 });
 
+// GET /api/test/current (the test page, on load and on refresh)
+// Never creates a test. Returns the running attempt, or, if there is none
+// (e.g. time ran out and it was just auto-submitted), the id of the latest
+// result so the page can show it instead of silently starting a new test.
+router.get('/current', async (req, res) => {
+  const userId = req.user._id;
+  await finalizeExpiredAttempts(userId);
+
+  const active = await Attempt.findOne({ userId, status: 'in_progress' });
+  if (active) return res.json({ attempt: toActiveView(active) });
+
+  const last = await Attempt.findOne({ userId, status: 'submitted' }, { _id: 1 }).sort({ submittedAt: -1 });
+  res.json({ attempt: null, lastAttemptId: last?.id ?? null });
+});
+
 // GET /api/test/history
 router.get('/history', async (req, res) => {
   await finalizeExpiredAttempts(req.user._id);

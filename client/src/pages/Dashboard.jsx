@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { Card, ErrorState, PageLoader, buttonClass } from '../components/ui';
+import { Button, Card, ErrorState, PageLoader } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import { formatClock, formatDateTime, percent } from '../lib/format';
 import { useCountdown } from '../lib/hooks';
+import { useStartTest } from '../lib/useStartTest';
 
 const RULES = [
   '10 multiple-choice questions, 10 minutes in total.',
@@ -18,6 +19,7 @@ export default function Dashboard() {
   const { user } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const { start, starting, error: startError } = useStartTest();
 
   const load = useCallback(() => {
     setError('');
@@ -70,10 +72,10 @@ export default function Dashboard() {
           </div>
 
           <div className="mt-8 flex flex-wrap items-center gap-4">
-            <Link to="/test" className={buttonClass('secondary', 'px-5 py-3 text-indigo-700 ring-0')}>
+            <Button variant="secondary" onClick={start} loading={starting} className="px-5 py-3 text-indigo-700 ring-0">
               {canResume ? 'Resume test' : 'Start test'}
               <span aria-hidden="true">→</span>
-            </Link>
+            </Button>
             {canResume && (
               <p className="text-sm text-indigo-100">
                 <span className="font-mono font-semibold tabular-nums text-white">{formatClock(remaining)}</span> left ·{' '}
@@ -81,6 +83,11 @@ export default function Dashboard() {
               </p>
             )}
           </div>
+          {startError && (
+            <p role="alert" className="relative mt-4 rounded-lg bg-white/15 px-3 py-2 text-sm">
+              {startError}
+            </p>
+          )}
         </section>
 
         <Card className="p-6">

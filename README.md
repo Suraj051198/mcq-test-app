@@ -40,7 +40,7 @@ React 19 (Vite) + Tailwind CSS v4 + React Router · Node.js + Express 5 · Mongo
 | --- | --- |
 | **Secure passwords** | Hashed with bcrypt (10 salt rounds) and never returned by the API (`select: false` on the field). Login returns a JWT (HS256, 1 day). Same error for wrong email and wrong password. Failed logins rate-limited (20 per 15 min per IP). Signup always creates a `student`: a `role` sent in the body is ignored. |
 | **Answers not visible in DevTools** | While a test is running, the API never sends `correctIndex`: start/resume responses contain only question text and options. Scoring happens on the server at submit time. Correct answers are only returned by `GET /result`, which refuses until the attempt is submitted. |
-| **Refresh doesn't reset the timer** | `expiresAt` is saved in the DB when the test starts. The frontend only displays `expiresAt − now` (corrected with the server's clock, so a wrong device clock doesn't matter). On refresh, `POST /test/start` returns the same running attempt with the same `expiresAt` and saved answers. |
+| **Refresh doesn't reset the timer** | `expiresAt` is saved in the DB when the test starts. The frontend only displays `expiresAt − now` (corrected with the server's clock, so a wrong device clock doesn't matter). On refresh, the test page loads `GET /test/current`, which returns the same attempt with the same `expiresAt` and saved answers. If time ran out meanwhile, it shows that (auto-submitted) result instead. The test page never starts a test; only the Start button does. |
 | **No answers after time is up** | The answer update has `expiresAt > now` and `status: 'in_progress'` in its filter, so it is rejected after the deadline or after submit. |
 | **Browser closed, time ran out** | Nothing submitted the attempt, so the server does it on the student's next request (start, dashboard, history, result) and scores what was saved. |
 | **No double submit** | Submit is one atomic `findOneAndUpdate({ status: 'in_progress' } → 'submitted')`. If two requests race, only one matches; the other gets `409`. Tested with 5 parallel submits: exactly one succeeds. |
@@ -86,6 +86,7 @@ All routes except signup/login need `Authorization: Bearer <token>`.
 | GET | `/api/auth/me` | any | current user |
 | POST | `/api/test/start` | student | returns the running attempt, or starts a new one |
 | GET | `/api/test/active` | student | running attempt summary, or `null` |
+| GET | `/api/test/current` | student | test page load: running attempt, or the latest result id (never creates a test) |
 | PUT | `/api/test/:id/answer` | student | `{ questionId, selectedIndex }` (`null` clears) |
 | POST | `/api/test/:id/submit` | student | `409` if already submitted |
 | GET | `/api/test/:id/result` | student | only after submit; includes correct answers |

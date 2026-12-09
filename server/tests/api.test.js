@@ -165,6 +165,7 @@ describe('starting a test', () => {
       start.body,
       (await startTest(token)).body, // refresh
       (await request(app).get('/api/test/active').set(auth(token))).body,
+      (await request(app).get('/api/test/current').set(auth(token))).body,
       (await request(app).get('/api/test/history').set(auth(token))).body,
       (await getResult(token, id)).body, // refused before submit
     ];
@@ -437,5 +438,55 @@ describe('history', () => {
     await submitTest(a.token, att.id);
     const res = await request(app).get('/api/test/history').set(auth(b.token));
     assert.equal(res.body.attempts.length, 0);
+  });
+});
+
+// ---------------------------------------------------------------- test page reload
+describe('GET /api/test/current (test page load / refresh)', () => {
+  const current = (token) => request(app).get('/api/test/current').set(auth(token));
+
+  it('never creates a test', async () => {
+    await seedQuestions(12);
+    const { token } = await signupStudent();
+    const res = await current(token);
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { attempt: null, lastAttemptId: null });
+    assert.equal(await Attempt.countDocuments(), 0);
+  });
+
+  it('returns the running attempt with its saved answers', async () => {
+    await seedQuestions(12);
+    const { token } = await signupStudent();
+    const started = (await startTest(token)).body.attempt;
+    await saveAnswer(token, started.id, started.questions[2].id, 3);
+    const res = await current(token);
+    assert.equal(res.body.attempt.id, started.id);
+    assert.equal(res.body.attempt.expiresAt, started.expiresAt);
+    assert.equal(res.body.attempt.answers[2], 3);
+  });
+
+  it('REFRESH AFTER TIME UP: returns the auto-submitted result id instead of a new test', async () => {
+    await seedQuestions(12);
+    const { token } = await signupStudent();
+    const started = (await startTest(token)).body.attempt;
+    const past = new Date(Date.now() - 1000);
+    await Attempt.updateOne({ _id: started.id }, { $set: { expiresAt: past } });
+
+    const res = await current(token);
+    assert.equal(res.body.attempt, null);
+    assert.equal(res.body.lastAttemptId, started.id);
+    assert.equal(await Attempt.countDocuments(), 1); // no new attempt
+    assert.equal((await Attempt.findById(started.id)).status, 'submitted');
+    assert.equal((await getResult(token, started.id)).body.result.timedOut, true);
+  });
+
+  it('after a normal submit, points to that result', async () => {
+    await seedQuestions(12);
+    const { token } = await signupStudent();
+    const started = (await startTest(token)).body.attempt;
+    await submitTest(token, started.id);
+    const res = await current(token);
+    assert.equal(res.body.attempt, null);
+    assert.equal(res.body.lastAttemptId, started.id);
   });
 });
