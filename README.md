@@ -61,12 +61,16 @@ server/                      Express API
     routes/                  auth, test, admin
     services/attempts.js     submit, auto-submit, scoring, response shapes
     seed.js                  demo users + 12 questions
+  tests/                     API tests (node:test + Supertest)
 client/                      React app
   src/
     pages/                   Login, Signup, Dashboard, Test, Result, History, Admin
     components/              Layout, Modal, route guards, UI primitives
     context/AuthContext.jsx  token + user state
     lib/                     API client, countdown hook, formatters
+    tests/                   unit + component tests (Vitest)
+e2e/                         Playwright end-to-end tests
+.github/workflows/ci.yml     runs all tests on every push
 ```
 
 ## Data models
@@ -116,6 +120,30 @@ The client uses `http://localhost:5000` by default. To point it elsewhere, creat
 
 > Use `mongodb://127.0.0.1:27017/...` rather than `localhost`: Node may try IPv6 (`::1`) first, which MongoDB often isn't listening on.
 
+## Testing
+
+106 automated tests in three layers. All of them run in GitHub Actions on every push (`.github/workflows/ci.yml`).
+
+| Layer | Tool | Count | Command |
+| --- | --- | --- | --- |
+| API (integration) | `node:test` + Supertest, real MongoDB | 47 | `cd server && npm test` |
+| Frontend (unit + component) | Vitest + React Testing Library | 51 | `cd client && npm test` |
+| End-to-end | Playwright, real browser + API + DB | 8 | `cd e2e && npm test` |
+
+What they prove, beyond the normal flows:
+
+- **Answers never leak:** every test-API response before submit is checked for `correctIndex` (API tests and in the browser's network traffic).
+- **Refresh:** same attempt, same `expiresAt`, saved answers and current question restored. A refresh after time is up shows that result and never starts a new test.
+- **Double submit:** 5 parallel submits give exactly one `200` and four `409`s, and the score doesn't change. 5 parallel starts create one attempt.
+- **Timer:** answers after `expiresAt` are rejected, expired attempts are auto-submitted, the UI submits at 00:00, and the device clock offset is corrected.
+- **Security:** bcrypt hash stored, `role` in the signup body ignored, forged and `alg=none` JWTs rejected, students blocked from admin routes, no access to other students' attempts, login rate limit (429).
+- **Mobile:** the question panel sits below the question, with no horizontal scroll on the test, history and admin screens.
+
+Notes:
+- API tests use their own database, `mcq_jest_test`, and refuse to run against a database whose name doesn't contain "test". E2E starts its own API (port 5100) and frontend (port 5174) on `mcq_e2e_test`, so it never touches dev data and can run while `npm run dev` is up. Both need MongoDB on `127.0.0.1:27017`.
+- Locally, E2E uses the installed Microsoft Edge (`channel: 'msedge'`). In CI it uses Playwright's Chromium.
+- The tests were checked against broken code: putting back the old "start a test on page load" behaviour fails the test page tests, and removing the `status: 'in_progress'` guard from submit fails exactly the 3 double-submit tests.
+
 ## Deploy
 
 1. **MongoDB Atlas (free M0):** create a cluster and a database user. Under *Network Access*, allow `0.0.0.0/0` (Render has no fixed IPs). Copy the connection string and add a database name, e.g. `.../mcq_test`.
@@ -128,5 +156,4 @@ The client uses `http://localhost:5000` by default. To point it elsewhere, creat
 
 - **Token in localStorage:** simple, and it works across the Vercel and Render domains. An httpOnly cookie would protect the token better against XSS, but cross-site cookies need `SameSite=None; Secure` plus CSRF handling. With more time I'd use short-lived access tokens plus a refresh token in an httpOnly cookie.
 - **Option order** isn't shuffled per student. It would need a per-attempt mapping of the options.
-- **Automated tests:** the API was checked with an end-to-end script (refresh, double submit, parallel start, expiry, isolation between users). I'd turn it into a Jest + Supertest suite with an in-memory MongoDB.
 - **Auto-submit runs when the student next makes a request**, so an abandoned attempt only gets its `submittedAt` when the student returns. A scheduled job could close expired attempts on time. The score is the same either way, and time taken is capped at 10 minutes.
